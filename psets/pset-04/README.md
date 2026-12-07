@@ -316,3 +316,130 @@ La nota es sobre 100: 50 puntos de código y 50 de defensa. En cada criterio, el
 ## Una recomendación
 
 Empieza por lo que no depende de la terminal: `Vector2D`, `Grilla<T>`, las entidades y `Nivel`, con sus pruebas. Es justo lo que pide el hito. `Juego` se puede probar entero sin dibujar nada, cuadro por cuadro, con niveles de una o dos filas armados en la misma prueba. Deja `main.cpp` y el hilo del teclado para el final: si la lógica ya pasa sus pruebas y la simulación cuadra con ThreadSanitizer, conectar la terminal toma una tarde.
+
+
+---
+
+## Implementación del proyecto
+
+Invasores es un juego de naves desarrollado en C++20 que se ejecuta en la terminal. Tiene 3 oleadas que se van volviendo más difíciles, 3 enemigos por defecto y un enemigo personalizado, un sistema de puntaje y un sistema de tiempo/rendimiento.
+
+### Compilación
+
+Desde el directorio pset-04, ejecutar:
+
+```bash
+cmake -S . -B build
+cmake --build build
+```
+
+### Ejecutar el juego
+
+```bash
+./build/invasores
+```
+
+### Controles
+
+| Tecla | Acción |
+|---|---|
+| A | Mover hacia la izquierda |
+| D | Mover hacia la derecha |
+| Espacio | Disparar |
+| R | Reiniciar una partida terminada |
+| Q | Salir del juego |
+
+### Oleadas
+
+Existen 3 oleadas que están en src/oleadas.h.
+
+| Oleada | Rasos | Zigzag | Nodrizas | Tanques |
+| 1 | 4 | 2 | 0 | 0 |
+| 2 | 6 | 3 | 1 | 2 |
+| 3 | 8 | 4 | 2 | 3 |
+Respectivamente
+
+Todas las oleadas cuentan con tres barreras las cuales se pueden romper, pero sirven como defensas.
+
+### Extensión: Enemigo Tanque
+
+Se agregó un enemigo personalizado el cual es un enemigo tanque, que hereda de la clase enemigo.
+
+Sus especialidades son:
+
+- Se representa con el carácter T.
+- Tiene 2 vidas.
+- Se mueve horizontalmente cada 12 fotogramas.
+- Al llegar a un borde, cambia de dirección y baja una fila.
+- Dispara cada 75 fotogramas, considerando su columna inicial.
+- Otorga 50 puntos al ser destruido.
+- Aparece en la segunda y tercera oleada.
+
+Para incorporar este enemigo se creó enemigotanque.h y se modificaron la validación de caracteres y la fábrica de enemigos de Nivel.
+
+No fue necesario modificar la clase Juego, gracias al polimorfismo.
+
+### Simulación concurrente
+
+```bash
+./build/simulacion
+```
+
+La simulación envía 2000 teclas desde un hilo independiente y ejecuta 3000 iteraciones sin pausas.
+Al finalizar, comprueba que la cantidad de teclas enviadas coincida con la cantidad de teclas procesadas.
+
+### Pruebas unitarias
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+El proyecto cuenta con 31 pruebas unitarias realizadas mediante GoogleTest.
+
+### AddressSanitizer y UndefinedBehaviorSanitizer
+
+```bash
+cmake -S . -B build-asan -DCON_SANITIZERS=ON
+cmake --build build-asan
+ctest --test-dir build-asan --output-on-failure
+./build-asan/simulacion
+```
+
+### ThreadSanitizer
+
+```bash
+cmake -S . -B build-tsan -DCON_TSAN=ON
+cmake --build build-tsan
+ctest --test-dir build-tsan --output-on-failure
+./build-tsan/simulacion
+```
+
+### Estadísticas de rendimiento
+
+Al salir del juego se muestran:
+
+- Cantidad total de fotogramas.
+- Tiempo promedio por fotograma.
+- Tiempo del fotograma más lento.
+- Cantidad de fotogramas superiores a 16.7 ms.
+- Puntaje final.
+- Cantidad de partidas terminadas.
+- Mejor puntaje registrado.
+
+La medición del rendimiento no incluye la pausa de 50 ms entre fotogramas.
+
+### Nota sobre ThreadSanitizer en GitHub Codespaces
+
+Durante las pruebas con ThreadSanitizer, el entorno de GitHub Codespaces presentó el error `FATAL: ThreadSanitizer: unexpected memory mapping`.
+
+Para solucionar este problema, se utilizaron los siguientes comandos:
+
+```bash
+cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=Debug -DCON_TSAN=ON
+setarch "$(uname -m)" -R cmake --build build-tsan
+setarch "$(uname -m)" -R ./build-tsan/simulacion
+setarch "$(uname -m)" -R ctest --test-dir build-tsan --output-on-failure
+```
+
+Con estos comandos, las 31 pruebas fueron aprobadas y la simulación procesó las 2000 teclas enviadas, sin reportes de condiciones de carrera.
+Esta solución desactiva la aleatorización de direcciones de memoria para los procesos ejecutados, sin desactivar ThreadSanitizer.
+
